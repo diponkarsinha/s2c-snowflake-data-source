@@ -13,6 +13,15 @@ For every new or changed file under data/initial/ or data/incoming/:
   5. stream files: ALTER PIPE ... REFRESH PREFIX = '<that folder>'  (Snowpipe loads in ~1 min)
      batch files:  wait for the 10-minute task, or use --load-now
 
+Landing switch (env LANDING, default "snowflake"):
+  LANDING=snowflake  step 3 is a PUT to the internal stage (v1.0 behaviour)
+  LANDING=azure      step 3 uploads to ADLS Gen2 instead:
+                       https://<AZURE_STORAGE_ACCOUNT>.blob.core.windows.net/landing/
+                         batch/<source>/<entity>/<yyyy>/<mm>/<dd>/<commit>/<file>   (STG_BATCH)
+                         stream/<source>/<entity>/...                               (STG_STREAM)
+                     login: DefaultAzureCredential (az login locally, OIDC in GitHub Actions)
+                     stream files load by Snowpipe AUTO_INGEST (Event Grid), so no pipe REFRESH
+
 Examples
   python scripts/ingest_files.py --git-range <before_sha> <after_sha>    # what GitHub Actions runs
   python scripts/ingest_files.py --all                                  # every file under data/
@@ -38,6 +47,31 @@ from source_config import PIPE_NAME, entity_for_path   # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 ZERO_SHA = "0" * 40
 VOLUME_TOLERANCE = float(os.getenv("VOLUME_TOLERANCE", "0.30"))   # +/- 30 %
+LANDING = os.getenv("LANDING", "snowflake").strip().lower()       # snowflake | azure
+AZURE_CONTAINER = os.getenv("AZURE_LANDING_CONTAINER", "landing")
+# external stage -> folder inside the landing container (must match the stage URLs)
+AZURE_STAGE_FOLDER = {"STG_BATCH": "batch", "STG_STREAM": "stream"}
+
+
+def azure_container():
+    """Container client for the ADLS landing container (only used when LANDING=azure)."""
+    from azure.identity import DefaultAzureCredential
+    from azure.storage.blob import ContainerClient
+    account = os.environ["AZURE_STORAGE_ACCOUNT"]
+    return ContainerClient(f"https://{account}.blob.core.windows.net", AZURE_CONTAINER,
+                           credential=DefaultAzureCredential())
+
+
+def azure_upload(container, local: Path, stage: str, stage_path: str) -> bool:
+    """Upload one file; False if it already exists (same commit re-run)."""
+    from azure.core.exceptions import ResourceExistsError
+    blob = f"{AZURE_STAGE_FOLDER[stage]}/{stage_path}"
+    try:
+        with open(local, "rb") as fh:
+            container.upload_blob(blob, fh, overwrite=False)
+    except ResourceExistsError:
+        return False
+    return True
 
 
 # ------------------------------------------------------------- git helpers --
@@ -138,7 +172,10 @@ def main() -> int:
     short = sha[:10]
     today = datetime.now(timezone.utc)
     date_path = today.strftime("%Y/%m/%d")
-    print(f"Commit {short} by {actor}: {len(files)} file(s)")
+    if LANDING not in ("snowflake", "azure"):
+        print(f"LANDING must be 'snowflake' or 'azure', not {LANDING!r}")
+        return 2
+    print(f"Commit {short} by {actor}: {len(files)} file(s), landing = {LANDING}")
 
     conn = cur = None
     db = os.getenv("SNOWFLAKE_DATABASE", "S2C_DEV")
@@ -148,6 +185,7 @@ def main() -> int:
         db = database()
         cur = conn.cursor()
         cur.execute(f"USE DATABASE {db}")
+    container = azure_container() if (LANDING == "azure" and not args.dry_run) else None
 
     stream_prefixes: set[str] = set()
     uploaded = 0
@@ -176,9 +214,14 @@ def main() -> int:
                 print("    already uploaded for this commit - skipped")
                 continue
 
-            put_target = f"@{db}.RAW.{ent.stage}/{folder}/"
-            cur.execute(f"PUT 'file://{prof.upload_path.resolve().as_posix()}' '{put_target}' "
-                        f"AUTO_COMPRESS = FALSE OVERWRITE = FALSE PARALLEL = 4")
+            if container is not None:
+                if not azure_upload(container, prof.upload_path, ent.stage, stage_path):
+                    print("    already in ADLS for this commit - skipped")
+                    continue
+            else:
+                put_target = f"@{db}.RAW.{ent.stage}/{folder}/"
+                cur.execute(f"PUT 'file://{prof.upload_path.resolve().as_posix()}' '{put_target}' "
+                            f"AUTO_COMPRESS = FALSE OVERWRITE = FALSE PARALLEL = 4")
             cur.execute(
                 """INSERT INTO AUDIT.FILE_REGISTRY
                      (ENTITY, REPO_PATH, FILE_NAME, STAGE_NAME, STAGE_PATH, FILE_TYPE, MD5, SIZE_BYTES,
@@ -192,7 +235,7 @@ def main() -> int:
                    VALUES (%s, %s, %s, %s, %s, %s)""",
                 [(stage_path, local.name, ent.key, c.name, c.status, c.detail[:2000]) for c in prof.checks])
             uploaded += 1
-            if ent.load_mode == "STREAM":
+            if ent.load_mode == "STREAM" and LANDING == "snowflake":
                 # PREFIX is relative to the pipe's stage path (@STG_STREAM/risk_events/)
                 stream_prefixes.add(f"{date_path}/{short}/")
 
@@ -209,6 +252,8 @@ def main() -> int:
             cur.execute(call)
             print(f"{call}: {cur.fetchone()[0]}")
 
+    if LANDING == "azure":
+        print("Stream files load by Snowpipe auto-ingest (Event Grid -> queue), no pipe refresh needed.")
     print(f"Uploaded {uploaded} file(s). Batch files load on the next 10-minute task run "
           f"(or run with --load-now); stream files load via Snowpipe in about a minute.")
     cur.close()
