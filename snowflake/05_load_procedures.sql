@@ -46,6 +46,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/sap/po_items/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_CSV_SEMICOLON')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -62,6 +63,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/sap/invoices/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_PARQUET')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -78,6 +80,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/sap/suppliers/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_XML')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -98,6 +101,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/sap/cost_centers/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_CSV_COMMA')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -114,6 +118,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/sap/fx_rates/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_XML')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -130,6 +135,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/ariba_sourcing/requests/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_JSON')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -146,6 +152,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/ariba_sourcing/events/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_JSON')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -162,6 +169,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/ariba_contracts/contracts/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_JSON')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -182,6 +190,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/ariba_contracts/approvals/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_CSV_COMMA')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -198,6 +207,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/supplier_risk/risk_esg/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_JSON')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -218,6 +228,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/reference/categories/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_CSV_COMMA')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
@@ -238,6 +249,7 @@ BEGIN
                    METADATA$FILE_LAST_MODIFIED, METADATA$START_SCAN_TIME
             FROM @S2C_DEV.RAW.STG_BATCH/reference/savings_tracker/
         )
+        PATTERN = '.*[.][A-Za-z0-9]+'   -- skip ADLS folder entries (no extension)
         FILE_FORMAT = (FORMAT_NAME = 'S2C_DEV.RAW.FF_CSV_COMMA')
         ON_ERROR = CONTINUE;
         ok_count := ok_count + 1;
