@@ -1,0 +1,62 @@
+# Uploads data files to Azure ADLS Gen2 (landing container) instead of a Snowflake stage.
+# Feature branch only: the v1.0 workflow ingest.yml (main -> Snowflake stage) stays untouched.
+#
+# Login to Azure: OIDC (federated credential on app s2c-github), no password stored.
+# Every push to azure-landing:
+#   normal commit              -> upload only the data files changed in this push
+#   "[load-all]" in message    -> upload every file under data/ (first load / after a reset)
+name: Ingest to Azure (ADLS)
+
+on:
+  push:
+    branches: [azure-landing]
+
+permissions:
+  id-token: write        # lets GitHub request the OIDC token for Azure
+  contents: read
+
+concurrency:
+  group: ingest-azure-${{ github.ref }}
+  cancel-in-progress: false        # never cancel an upload half way
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LANDING: azure
+      AZURE_STORAGE_ACCOUNT: sts2cdev
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+      SNOWFLAKE_ROLE: S2C_LOADER
+      SNOWFLAKE_WAREHOUSE: S2C_WH
+      SNOWFLAKE_DATABASE: ${{ vars.SNOWFLAKE_DATABASE_AZURE || 'S2C_AZ' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0             # full history so we can diff before..after
+
+      - name: Azure login (OIDC, no secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Upload every file ([load-all] in the commit message)
+        if: contains(github.event.head_commit.message, '[load-all]')
+        run: python scripts/ingest_files.py --all
+
+      - name: Upload pushed files
+        if: "!contains(github.event.head_commit.message, '[load-all]')"
+        run: python scripts/ingest_files.py --git-range "${{ github.event.before }}" "${{ github.sha }}"
