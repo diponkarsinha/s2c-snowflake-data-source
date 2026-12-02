@@ -274,12 +274,13 @@ $$;
 CREATE OR REPLACE PROCEDURE S2C_DEV.AUDIT.SP_COLLECT_LOAD_HISTORY()
 RETURNS VARCHAR
 LANGUAGE SQL
-COMMENT = 'Copies COPY_HISTORY (batch + Snowpipe) for every RAW table into AUDIT.FILE_LOAD_LOG'
+COMMENT = 'Copies COPY_HISTORY (batch + Snowpipe) for every RAW table into AUDIT.FILE_LOAD_LOG; normalises Azure paths'
 EXECUTE AS OWNER
 AS
 $$
 DECLARE
     tables_done INTEGER DEFAULT 0;
+    fixed INTEGER DEFAULT 0;
     stmt VARCHAR;
     c1 CURSOR FOR SELECT DISTINCT RAW_TABLE FROM S2C_DEV.AUDIT.INGEST_CONFIG WHERE IS_ACTIVE;
 BEGIN
@@ -296,12 +297,21 @@ BEGIN
                  WHERE NOT EXISTS (
                      SELECT 1 FROM S2C_DEV.AUDIT.FILE_LOAD_LOG l
                      WHERE l.RAW_TABLE = ''' || rec.RAW_TABLE || '''
-                       AND l.FILE_NAME = h.FILE_NAME
+                       AND ENDSWITH(l.FILE_NAME, h.FILE_NAME)
                        AND l.LAST_LOAD_TIME = h.LAST_LOAD_TIME)';
         EXECUTE IMMEDIATE :stmt;
         tables_done := tables_done + 1;
     END FOR;
-    RETURN 'Collected load history for ' || tables_done || ' RAW tables';
+
+    -- Azure: COPY_HISTORY gives the name relative to the pipe/COPY folder.
+    -- Put back the folder after landing/<batch|stream>/ so it matches FILE_REGISTRY.
+    UPDATE S2C_DEV.AUDIT.FILE_LOAD_LOG
+       SET FILE_NAME = REGEXP_REPLACE(STAGE_LOCATION, '^azure://[^/]+/[^/]+/(batch|stream)/', '') || FILE_NAME
+     WHERE STAGE_LOCATION LIKE 'azure://%'
+       AND NOT STARTSWITH(FILE_NAME, REGEXP_REPLACE(STAGE_LOCATION, '^azure://[^/]+/[^/]+/(batch|stream)/', ''));
+    fixed := SQLROWCOUNT;
+
+    RETURN 'Collected load history for ' || tables_done || ' RAW tables; normalised ' || fixed || ' Azure path(s)';
 END;
 $$;
 
