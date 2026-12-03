@@ -1,0 +1,1 @@
+{"event_id": "RSK-2026120303", "event_type": "RISK_SCORE_CHANGED", "payload_version": 1, "supplier_vat": "CH409471503", "risk_score": 2, "previous_score": 2, "reason": "Wave 14 drill: ADF permission removed", "event_time": "2026-12-03T16:30:00Z", "source": "RiskCo"}
