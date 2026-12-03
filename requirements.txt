@@ -4,3 +4,7 @@ cryptography>=42
 pandas>=2.2
 pyarrow>=16
 openpyxl>=3.1
+
+# Azure landing (only used when LANDING=azure)
+azure-storage-blob>=12.19
+azure-identity>=1.15
