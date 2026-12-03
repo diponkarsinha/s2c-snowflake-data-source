@@ -1,0 +1,1 @@
+{"event_id": "RSK-2026120302", "event_type": "RISK_SCORE_CHANGED", "payload_version": 1, "supplier_vat": "CH409471503", "risk_score": 2, "previous_score": 2, "reason": "Wave 13 drill: missed notification", "event_time": "2026-12-03T15:00:00Z", "source": "RiskCo"}
