@@ -124,4 +124,21 @@ Roles: `S2C_ADMIN`, `S2C_LOADER` (GitHub service user, key-pair auth), `S2C_TRAN
 ## Roadmap
 
 - **Phase 2:** CI checks on pull requests (sqlfluff, pytest), Streamlit-in-Snowflake DQ dashboard
-- **Phase 3:** Azure ADLS Gen2 landing + Snowpipe auto-ingest (Event Grid); Airflow DAG orchestrating upload → load → DQ → dbt
+- ✅ **Phase 3 (done in v2.0):** Azure ADLS Gen2 landing + Snowpipe auto-ingest (Event Grid); Airflow DAG orchestrating upload → load → DQ → dbt
+
+## v2.0: Azure landing + Airflow (December 2026)
+
+**Flow:** GitHub Actions (OIDC, no secrets) → ADLS Gen2 `landing/` → Event Grid → Snowpipe auto-ingest (stream) · Airflow DAG `s2c_daily`: load batch → process stream → DQ → quality gate → dbt build → ADF archive.
+
+**Landing options**
+| Option | When to use |
+|---|---|
+| v1.0: Snowflake internal stage (`PUT`) | One-cloud setup, simplest, fewest moving parts |
+| v2.0: Azure ADLS external stage | Company data lake, other consumers need the files, event-driven ingest, archive outside the warehouse |
+
+**Proof**
+- Regression: 12 waves, 214 planted data issues, 0 missed
+- Reconciliation: 13/13 RAW tables and `FCT_SPEND` (2,541 rows, 471,081,775.36) identical to v1.0
+- Cost: under €1 per month (budget + policy guardrails)
+
+Orchestration and Azure setup: [s2c-azure-airflow-orchestration](https://github.com/diponkarsinha/s2c-azure-airflow-orchestration) · Test results: `docs/test_results.md` there.
